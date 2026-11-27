@@ -43,8 +43,8 @@ async function expectAppendOnly(sql: Sql, companyId: string) {
   );
   await expect(
     sql.begin(async (tx) => {
-      await tx`select set_config(${ACTIVITY_LOG_PURGE_SETTING}, 'on', true)`;
-      await tx`update activity_log set action = 'tampered' where company_id = ${companyId}`;
+      await tx.unsafe("select set_config($1, 'on', true)", [ACTIVITY_LOG_PURGE_SETTING]);
+      await tx.unsafe("update activity_log set action = 'tampered' where company_id = $1", [companyId]);
     }),
   ).rejects.toThrow(/activity_log is append-only: UPDATE is not permitted/);
 }
@@ -82,8 +82,8 @@ describeEmbeddedPostgres("activity_log GUC-gated purge (migration 0078)", () => 
     expect(await countActivity(sql, companyId)).toBe(2);
 
     await sql.begin(async (tx) => {
-      await tx`select set_config(${ACTIVITY_LOG_PURGE_SETTING}, 'on', true)`;
-      await tx`delete from activity_log where company_id = ${companyId}`;
+      await tx.unsafe("select set_config($1, 'on', true)", [ACTIVITY_LOG_PURGE_SETTING]);
+      await tx.unsafe("delete from activity_log where company_id = $1", [companyId]);
     });
     expect(await countActivity(sql, companyId)).toBe(0);
   });
@@ -132,8 +132,8 @@ describeEmbeddedPostgres("activity_log GUC-gated purge (migration 0078)", () => 
       // Under 0076 the opt-in has no effect.
       await expect(
         old.begin(async (tx) => {
-          await tx`select set_config(${ACTIVITY_LOG_PURGE_SETTING}, 'on', true)`;
-          await tx`delete from activity_log where company_id = ${companyId}`;
+          await tx.unsafe("select set_config($1, 'on', true)", [ACTIVITY_LOG_PURGE_SETTING]);
+          await tx.unsafe("delete from activity_log where company_id = $1", [companyId]);
         }),
       ).rejects.toThrow(/activity_log is append-only: DELETE is not permitted/);
 
@@ -145,8 +145,8 @@ describeEmbeddedPostgres("activity_log GUC-gated purge (migration 0078)", () => 
       expect(await countActivity(old, companyId)).toBe(2);
       await expectAppendOnly(old, companyId);
       await old.begin(async (tx) => {
-        await tx`select set_config(${ACTIVITY_LOG_PURGE_SETTING}, 'on', true)`;
-        await tx`delete from activity_log where company_id = ${companyId}`;
+        await tx.unsafe("select set_config($1, 'on', true)", [ACTIVITY_LOG_PURGE_SETTING]);
+        await tx.unsafe("delete from activity_log where company_id = $1", [companyId]);
       });
       expect(await countActivity(old, companyId)).toBe(0);
     } finally {
