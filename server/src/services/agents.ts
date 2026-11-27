@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { and, desc, eq, gte, inArray, lt, ne, or, sql } from "drizzle-orm";
 import type { Db } from "@partyclipai/db";
 import {
+  allowActivityLogPurgeInTransaction,
   agents,
   agentConfigRevisions,
   agentApiKeys,
@@ -510,6 +511,7 @@ export function agentService(db: Db) {
           .where(or(eq(issues.assigneeAgentId, id), eq(issues.createdByAgentId, id)));
         await tx.delete(heartbeatRunEvents).where(eq(heartbeatRunEvents.agentId, id));
         await tx.delete(agentTaskSessions).where(eq(agentTaskSessions.agentId, id));
+        await allowActivityLogPurgeInTransaction(tx);
         await tx.delete(activityLog).where(
           or(
             eq(activityLog.agentId, id),
