@@ -662,7 +662,7 @@ describe("MarkdownEditor", () => {
     await act(async () => {
       root.render(
         <MarkdownEditor
-          value="@Pap"
+          value="@Par"
           onChange={handleChange}
           mentions={[
             {
@@ -686,7 +686,7 @@ describe("MarkdownEditor", () => {
 
     const selection = window.getSelection();
     const range = document.createRange();
-    range.setStart(textNode!, "@Pap".length);
+    range.setStart(textNode!, "@Par".length);
     range.collapse(true);
     selection?.removeAllRanges();
     selection?.addRange(range);
