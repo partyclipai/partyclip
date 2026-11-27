@@ -12,6 +12,11 @@ export {
   type Db,
 } from "./client.js";
 export {
+  ACTIVITY_LOG_PURGE_SETTING,
+  allowActivityLogPurgeInTransaction,
+  purgeActivityLog,
+} from "./activity-log-purge.js";
+export {
   getEmbeddedPostgresTestSupport,
   startEmbeddedPostgresTestDatabase,
   type EmbeddedPostgresTestDatabase,
