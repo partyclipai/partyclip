@@ -17,6 +17,7 @@ export {
   type EmbeddedPostgresTestDatabase,
   type EmbeddedPostgresTestSupport,
 } from "./test-embedded-postgres.js";
+export { clearActivityLogForTests } from "./test-activity-log-cleanup.js";
 export {
   runDatabaseBackup,
   runDatabaseRestore,
