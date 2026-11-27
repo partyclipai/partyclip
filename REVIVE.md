@@ -255,7 +255,7 @@ sync, not through local bumps. better-auth is the urgent one if this is ever dep
    - First, decide the activity_log trigger question, because upstream's cleanup paths and tests
      delete from `activity_log`.
 2. **Freeze as-is (small: about 0.5–1 day).**
-   - Fix the activity_log conflict (option A or B under Needs Umut, about 2–4 h with tests).
+   - Fix the activity_log conflict: pick option A or B under Needs Umut. Both are implemented on M95 `-opt-*` branches.
    - Merge `night2/M83`'s two test fixes.
    - Rename-rebase and close or merge PR #2, then tag `develop`.
    - Leaves 6 critical and 74 high prod advisories, so it is not deployable on the public
@@ -268,14 +268,25 @@ sync, not through local bumps. better-auth is the urgent one if this is ever dep
 ## 10. Needs Umut
 
 - **The activity_log append-only trigger (migration 0076, commit `8bb09781`) breaks company and
-  agent deletion** (`companies.ts:270`, `agents.ts:513`) and 84 upstream DB tests. Pick one:
-  - **A:** allow DELETE when the transaction sets a GUC
-    (`SET LOCAL partyclip.activity_log_purge = 'on'`). Deletion services and test cleanup opt
-    in; UPDATE stays blocked.
-  - **B:** keep strict append-only and turn company/agent deletion into soft-delete or
-    tombstones. That needs upstream test cleanup to TRUNCATE as table owner, or the test DB to
-    skip the trigger.
-  - **C:** drop the trigger and enforce append-only only in the application.
+  agent deletion** (`companies.ts:270`, `agents.ts:513`) and 84 DB tests in 12 files (2 from the
+  product delete paths, 82 from test cleanup). **M95 implemented and tested A and B** on local
+  branches. Full write-up: `docs/review/M95-activity-log-options.md`. Pick one:
+  - **A** (`night2/M95-opt-guc-purge`): migration 0078 lets DELETE through only after
+    `set_config('partyclip.activity_log_purge','on', true)` in the same transaction. UPDATE is
+    always blocked. The two delete services and test cleanup opt in via `purgeActivityLog()` /
+    `allowActivityLogPurgeInTransaction()`. Smallest and lowest-risk migration, but deleting a
+    company or agent erases its history.
+  - **B** (`night2/M95-opt-soft-delete`): migration 0078 drops activity_log's 3 FKs, and an
+    insert-time check trigger replaces them. The table stays strictly append-only, and
+    company/agent deletion keeps their audit rows ("detach" instead of a `deleted_at` column,
+    which needs far less migration and read-path work). Test cleanup uses a Vitest-only
+    `clearActivityLogForTests()` (`SET LOCAL session_replication_role = replica`). Strongest
+    audit trail; one-way migration; more upstream-resync friction.
+  - **C** (doc only): drop the trigger. Zero churn, no DB-level guarantee.
+  - Both A and B take the 84 to 0 with no new failures. M95 report:
+    `/workspace/yonetim/night2-reports/M95.md`.
+  - Separate issue under every option: `companies.remove` does not clear the PartyClip
+    governance tables (66 non-cascading FKs to `companies.id`).
 - **PR #2:** close it, or rename-rebase it onto `develop`. It is based on pre-rename `master`.
 - **Revive, freeze or archive** (section 9).
 - **better-auth 1.4.18 has 2 critical and 9 high advisories.** Bump it before any public
