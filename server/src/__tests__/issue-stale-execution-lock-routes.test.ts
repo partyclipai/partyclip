@@ -4,6 +4,7 @@ import request from "supertest";
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
+  purgeActivityLog,
   activityLog,
   agents,
   companies,
@@ -43,7 +44,7 @@ describeEmbeddedPostgres("stale issue execution lock routes", () => {
   afterEach(async () => {
     await db.delete(issueComments);
     await db.delete(issueRelations);
-    await db.delete(activityLog);
+    await purgeActivityLog(db);
     await db.delete(issues);
     await db.delete(heartbeatRuns);
     await db.delete(agents);

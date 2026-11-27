@@ -4,6 +4,7 @@ import express from "express";
 import request from "supertest";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  purgeActivityLog,
   activityLog,
   agentWakeupRequests,
   agents,
@@ -95,7 +96,7 @@ describeEmbeddedPostgres("routine routes end-to-end", () => {
   }, 20_000);
 
   afterEach(async () => {
-    await db.delete(activityLog);
+    await purgeActivityLog(db);
     await db.delete(routineRuns);
     await db.delete(routineTriggers);
     await db.delete(heartbeatRunEvents);
