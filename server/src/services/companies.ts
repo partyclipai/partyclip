@@ -20,7 +20,6 @@ import {
   issueReadStates,
   approvalComments,
   approvals,
-  activityLog,
   companySecrets,
   joinRequests,
   invites,
@@ -267,7 +266,7 @@ export function companyService(db: Db) {
         // Delete from child tables in dependency order
         await tx.delete(heartbeatRunEvents).where(eq(heartbeatRunEvents.companyId, id));
         await tx.delete(agentTaskSessions).where(eq(agentTaskSessions.companyId, id));
-        await tx.delete(activityLog).where(eq(activityLog.companyId, id));
+        // activity_log rows are kept (append-only audit trail; no FK since migration 0078).
         await tx.delete(heartbeatRuns).where(eq(heartbeatRuns.companyId, id));
         await tx.delete(agentWakeupRequests).where(eq(agentWakeupRequests.companyId, id));
         await tx.delete(agentApiKeys).where(eq(agentApiKeys.companyId, id));
