@@ -1,6 +1,6 @@
-import { asc, gte, eq, and, type SQL } from "drizzle-orm";
+import { asc, gte, eq, and, sql, type SQL } from "drizzle-orm";
 import type { Db } from "@partyclipai/db";
-import { activityLog } from "@partyclipai/db";
+import { activityLog, companies } from "@partyclipai/db";
 import type { PartyclipEvent, Projector } from "./types.js";
 
 const PARTYCLIP_EVENT_PREFIX = "patch.";
@@ -24,6 +24,11 @@ export interface ReplayOptions {
   companyId?: string;
   /** Default: only partyclip patch.* events. Pass true to read every activity_log row. */
   includeAll?: boolean;
+  /**
+   * activity_log rows outlive a hard-deleted company (migration 0078, M95 option B). They are
+   * skipped by default; pass true to replay the full audit trail including deleted companies.
+   */
+  includeDetached?: boolean;
 }
 
 /** Yields events from activity_log in append order. */
@@ -34,6 +39,9 @@ export async function* streamEvents(
   const filters: SQL[] = [];
   if (options.fromTimestamp) filters.push(gte(activityLog.createdAt, options.fromTimestamp));
   if (options.companyId) filters.push(eq(activityLog.companyId, options.companyId));
+  if (!options.includeDetached) {
+    filters.push(sql`exists (select 1 from ${companies} where ${companies.id} = ${activityLog.companyId})`);
+  }
   const where = filters.length === 0 ? undefined : filters.length === 1 ? filters[0] : and(...filters);
   const query = db.select().from(activityLog).orderBy(asc(activityLog.createdAt), asc(activityLog.id));
   const rows = where ? await query.where(where) : await query;

@@ -8,6 +8,7 @@ import {
 } from "./helpers/embedded-postgres.js";
 import { agentService } from "../services/agents.ts";
 import { companyService } from "../services/companies.ts";
+import { streamEvents } from "../services/projections/replay.ts";
 
 // M95: product delete paths vs the activity_log append-only trigger (migration 0076).
 // On night2/M95 these document a known bug and are marked `it.fails`: deleting a company or an
@@ -132,6 +133,23 @@ describeEmbeddedPostgres("activity_log delete paths (M95)", () => {
     await expect(db.insert(activityLog).values({ ...base, companyId, runId: randomUUID() })).rejects.toMatchObject({
       code: "23503",
     });
+  });
+
+  it("event replay skips rows of a deleted company unless includeDetached is set", async () => {
+    const gone = await seedCompanyWithActivity();
+    const kept = await seedCompanyWithActivity();
+    await companyService(db).remove(gone.companyId);
+    const collect = async (includeDetached: boolean) => {
+      const ids = new Set<string>();
+      for await (const event of streamEvents(db, { includeAll: true, includeDetached })) ids.add(event.companyId);
+      return ids;
+    };
+    const live = await collect(false);
+    expect(live.has(gone.companyId)).toBe(false);
+    expect(live.has(kept.companyId)).toBe(true);
+    const all = await collect(true);
+    expect(all.has(gone.companyId)).toBe(true);
+    expect(all.has(kept.companyId)).toBe(true);
   });
 
   it("activity_log stays strictly append-only: plain DELETE and UPDATE raise", async () => {
