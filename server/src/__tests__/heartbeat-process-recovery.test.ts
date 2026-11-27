@@ -3,6 +3,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { and, eq, or, inArray } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import {
+  clearActivityLogForTests,
   activityLog,
   agents,
   agentRuntimeState,
@@ -307,7 +308,7 @@ describeEmbeddedPostgres("heartbeat orphaned process recovery", () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     await waitForHeartbeatIdle(db, 5_000);
     await new Promise((resolve) => setTimeout(resolve, 100));
-    await db.delete(activityLog);
+    await clearActivityLogForTests(db);
     await db.delete(agentRuntimeState);
     await db.delete(companySkills);
     await db.delete(costEvents);
@@ -332,7 +333,7 @@ describeEmbeddedPostgres("heartbeat orphaned process recovery", () => {
       }
     }
     for (let attempt = 0; attempt < 5; attempt += 1) {
-      await db.delete(activityLog);
+      await clearActivityLogForTests(db);
       await db.delete(heartbeatRunEvents);
       try {
         await db.delete(heartbeatRuns);

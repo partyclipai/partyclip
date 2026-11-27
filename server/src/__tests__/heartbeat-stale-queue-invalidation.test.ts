@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import {
+  clearActivityLogForTests,
   activityLog,
   agents,
   agentRuntimeState,
@@ -142,7 +143,7 @@ describeEmbeddedPostgres("heartbeat stale queued-run invalidation", () => {
     await db.delete(issueTreeHolds);
     await db.delete(issues);
     await db.delete(heartbeatRunEvents);
-    await db.delete(activityLog);
+    await clearActivityLogForTests(db);
     await db.delete(heartbeatRuns);
     await db.delete(agentWakeupRequests);
     await db.delete(agentRuntimeState);

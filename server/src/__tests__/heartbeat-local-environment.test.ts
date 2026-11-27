@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
+  clearActivityLogForTests,
   agents,
   agentRuntimeState,
   agentWakeupRequests,
@@ -75,7 +76,7 @@ describeEmbeddedPostgres("heartbeat local environment lifecycle", () => {
   afterEach(async () => {
     await db.delete(environmentLeases);
     await db.delete(environments);
-    await db.delete(activityLog);
+    await clearActivityLogForTests(db);
     await db.delete(heartbeatRunEvents);
     await db.delete(heartbeatRuns);
     await db.delete(agentWakeupRequests);

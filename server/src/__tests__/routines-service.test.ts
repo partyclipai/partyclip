@@ -2,6 +2,7 @@ import { createHmac, randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
+  clearActivityLogForTests,
   activityLog,
   agents,
   companies,
@@ -47,7 +48,7 @@ describeEmbeddedPostgres("routine service live-execution coalescing", () => {
   }, 20_000);
 
   afterEach(async () => {
-    await db.delete(activityLog);
+    await clearActivityLogForTests(db);
     await db.delete(issueInboxArchives);
     await db.delete(issueReadStates);
     await db.delete(routineRuns);

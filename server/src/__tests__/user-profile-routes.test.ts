@@ -3,6 +3,7 @@ import express from "express";
 import request from "supertest";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  clearActivityLogForTests,
   activityLog,
   agents,
   authUsers,
@@ -94,7 +95,7 @@ describeEmbeddedPostgres("GET /companies/:companyId/users/:userSlug/profile", ()
   afterEach(async () => {
     await db.delete(costEvents);
     await db.delete(issueComments);
-    await db.delete(activityLog);
+    await clearActivityLogForTests(db);
     await db.delete(issues);
     await db.delete(agents);
     await db.delete(companyMemberships);

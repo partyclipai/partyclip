@@ -13,6 +13,8 @@ import { companyService } from "../services/companies.ts";
 // On night2/M95 these document a known bug and are marked `it.fails`: deleting a company or an
 // agent that has activity rows throws "activity_log is append-only: DELETE is not permitted".
 // The -opt-* branches flip them to plain `it` with option-specific assertions.
+// Option B (this branch, migration 0078): activity_log stays strictly append-only; company/agent
+// deletion keeps their activity rows, which outlive them (activity_log has no FKs any more).
 // No afterEach cleanup: every test uses fresh ids, so nothing here deletes from activity_log.
 
 const embeddedPostgresSupport = await getEmbeddedPostgresTestSupport();
@@ -97,21 +99,42 @@ describeEmbeddedPostgres("activity_log delete paths (M95)", () => {
     return { companyId, agentId, runId };
   }
 
-  it.fails("delete company with activity: companyService.remove succeeds (blocked by 0076 today)", async () => {
+  it("delete company with activity: companyService.remove succeeds and keeps the company's activity rows", async () => {
     const { companyId } = await seedCompanyWithActivity();
     const removed = await companyService(db).remove(companyId);
     expect(removed?.id).toBe(companyId);
     await expect(db.select().from(companies).where(eq(companies.id, companyId))).resolves.toHaveLength(0);
+    const kept = await db.select().from(activityLog).where(eq(activityLog.companyId, companyId));
+    expect(kept.map((row) => row.action).sort()).toEqual(["agent.note", "company.created", "heartbeat.completed"]);
   });
 
-  it.fails("delete agent with activity: agentService.remove succeeds (blocked by 0076 today)", async () => {
-    const { agentId } = await seedCompanyWithActivity();
+  it("delete agent with activity: agentService.remove succeeds and keeps agent- and run-linked activity", async () => {
+    const { companyId, agentId, runId } = await seedCompanyWithActivity();
     const removed = await agentService(db).remove(agentId);
     expect(removed?.id).toBe(agentId);
     await expect(db.select().from(agents).where(eq(agents.id, agentId))).resolves.toHaveLength(0);
+    await expect(db.select().from(heartbeatRuns).where(eq(heartbeatRuns.id, runId))).resolves.toHaveLength(0);
+    const kept = await db.select().from(activityLog).where(eq(activityLog.companyId, companyId));
+    expect(kept).toHaveLength(3);
+    expect(kept.find((row) => row.action === "agent.note")?.agentId).toBe(agentId);
+    expect(kept.find((row) => row.action === "heartbeat.completed")?.runId).toBe(runId);
   });
 
-  it("0076 baseline: plain DELETE and UPDATE on activity_log raise", async () => {
+  it("new activity rows must still reference an existing company, agent and run (FK-equivalent check)", async () => {
+    const { companyId } = await seedCompanyWithActivity();
+    const base = { actorId: "system", action: "x", entityType: "company", entityId: companyId };
+    await expect(db.insert(activityLog).values({ ...base, companyId: randomUUID() })).rejects.toMatchObject({
+      code: "23503",
+    });
+    await expect(db.insert(activityLog).values({ ...base, companyId, agentId: randomUUID() })).rejects.toMatchObject({
+      code: "23503",
+    });
+    await expect(db.insert(activityLog).values({ ...base, companyId, runId: randomUUID() })).rejects.toMatchObject({
+      code: "23503",
+    });
+  });
+
+  it("activity_log stays strictly append-only: plain DELETE and UPDATE raise", async () => {
     const { companyId } = await seedCompanyWithActivity();
     await expect(db.delete(activityLog).where(eq(activityLog.companyId, companyId))).rejects.toThrow(
       /activity_log is append-only: DELETE is not permitted/,
